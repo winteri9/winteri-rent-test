@@ -1,4 +1,5 @@
 import { games, platforms, terms, findGame } from './data.js';
+import { showcaseMarkup, connectShowcase } from './showcase.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const main = $('#content');
@@ -19,6 +20,7 @@ function readSession() {
 }
 const state = readSession();
 let route, detail, pendingSignIn, toastTimer, dialogTrigger, routeNotice;
+let resetShowcase;
 
 function save() {
   try { sessionStorage.setItem(sessionKey, JSON.stringify(state)); } catch {}
@@ -146,26 +148,14 @@ function paintResults(animate = false) {
   }
 }
 
-function glassHero() {
-  const tiles = ['steam','epic','xbox','playstation','rockstar'];
-  return `<div class="hero-art">
-    <div class="hero-ribbon" aria-hidden="true"></div><div class="hero-floor" aria-hidden="true"></div>
-    <div class="glass-deck" role="group" aria-label="Выбор платформы в витрине">
-      ${tiles.map(id=>`<button class="deck-slot ${id}" type="button" data-action="filter-platform" data-value="${id}" aria-label="${platforms[id].name}" aria-pressed="${route.filters.platform===id}" style="--tone:${platforms[id].color}">
-        <span class="deck-reflection" aria-hidden="true">${brandIcon(id)}</span><span class="deck-card" aria-hidden="true"><span class="deck-glint"></span>${brandIcon(id)}</span>
-      </button>`).join('')}
-    </div>
-  </div>`;
-}
 function home() {
-  return `<section class="hero">
+  return `${showcaseMarkup}<div class="shell home-layout"><section class="hero">
     <div class="hero-copy">
       <span class="eyebrow glass">${icon('gamepad')} Аренда игровых аккаунтов</span>
       <h1>Играй в топовые игры<br> <em>на выгодных условиях</em></h1>
       <p>Выбирай игры для Steam, Epic Games, Xbox, PlayStation и других платформ. Попробуй полный сценарий аренды в деморежиме.</p>
       <div class="hero-actions">${button('В каталог игр',catalogUrl(route.filters.platform),'arrow',true)}<a class="button glass" href="#/guide">${icon('play')}Как это работает</a></div>
     </div>
-    ${glassHero()}
   </section>
   <div class="features">
     <div>${icon('bolt')}<span><strong>Быстрый старт</strong><small>Заказ за несколько шагов</small></span></div>
@@ -176,7 +166,7 @@ function home() {
   ${platformBar(route.filters.platform,'filter-platform',false)}</section>
   <section class="popular-section" aria-labelledby="popular-heading"><div class="section-head split"><div><h2 id="popular-heading">Популярные игры</h2><p class="minor" id="sort-hint">Редакционная подборка</p></div><div class="filter-group">${select('Платформа','platform',Object.entries(platforms).map(([id,p])=>[id,p.name]),route.filters.platform)}${filters()}</div></div>
   <span id="result-count" class="sr-only" role="status"></span><div id="popular" class="game-grid"></div>
-  </section>`;
+  </section></div>`;
 }
 function catalog() {
   return `<section class="catalog">
@@ -352,6 +342,7 @@ function render(newRoute = false) {
   document.title = route.page === 'home' ? 'Winteri Rent Test — аренда игровых аккаунтов' : title.textContent+' · Winteri Rent Test';
   setTheme(route.page === 'game' && route.game ? detail.platform : route.filters.platform);
   if (route.page === 'home' || route.page === 'catalog') paintResults();
+  resetShowcase = route.page === 'home' ? connectShowcase($('.home-atmosphere'),$('#popular'),reducedMotion) : undefined;
   if (route.page === 'game' && route.game) platformEdition();
   if (newRoute) {
     window.scrollTo(0,0);
@@ -379,6 +370,7 @@ function filter(key,value) {
   if (platformSelect) platformSelect.value = route.filters.platform;
   main.querySelectorAll('[data-action="filter-platform"]').forEach(el => el.setAttribute('aria-pressed',String(el.dataset.value===route.filters.platform)));
   main.querySelectorAll('[data-action="view"]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.value===route.filters.view)));
+  resetShowcase?.();
   paintResults(true);
 }
 function announce(message, link) {
@@ -488,15 +480,6 @@ const actions = {
   checkout:()=>navigate('#/checkout'),
   confirm:confirmOrder
 };
-main.addEventListener('pointermove',event=>{
-  const tile = event.target.closest('.deck-slot');
-  if (!tile || event.pointerType!=='mouse' || reducedMotion.matches) return;
-  const rect = tile.getBoundingClientRect();
-  const coordinate = amount=>Math.round(Math.max(0,Math.min(1,amount))*100)+'%';
-  tile.style.setProperty('--light-x',coordinate((event.clientX-rect.left)/rect.width));
-  tile.style.setProperty('--light-y',coordinate((event.clientY-rect.top)/rect.height));
-},{passive:true});
-
 let swipe;
 main.addEventListener('pointerdown',event=>{
   if (!event.isPrimary || event.pointerType==='mouse' || !event.target.matches('[data-swipe]')) return;
@@ -522,16 +505,7 @@ document.addEventListener('click',event=>{
     return;
   }
   const action = event.target.closest('[data-action]');
-  if (action) {
-    actions[action.dataset.action]?.(action.dataset.value,action);
-    if (action.matches('.deck-slot') && event.pointerType==='touch' && !reducedMotion.matches) {
-      $('.deck-glint',action).animate([
-        {transform:'translateX(-140%) skewX(-23deg)',opacity:0},
-        {opacity:.78,offset:.36},
-        {transform:'translateX(140%) skewX(-23deg)',opacity:0}
-      ],{duration:420,easing:motionEase});
-    }
-  }
+  if (action) actions[action.dataset.action]?.(action.dataset.value,action);
   document.querySelectorAll('.site-header details[open]').forEach(menu=>{
     if (!menu.contains(event.target) || event.target.closest('a')) menu.open=false;
   });

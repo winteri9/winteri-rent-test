@@ -26,6 +26,7 @@
 
 ## Визуальные материалы
 
+- Ночной фон главной создан для проекта по предоставленному визуальному референсу. Для четырёх других сцен витрины используются [Red Dead Redemption 2](https://store.steampowered.com/app/1174180/), [Cyberpunk 2077](https://store.steampowered.com/app/1091500/), [Grand Theft Auto V Enhanced](https://store.steampowered.com/app/3240220/) и [Modern Warfare 4](https://store.steampowered.com/app/4435490/). Эти кадры подгружаются с CDN Steam. Адреса находятся в `showcase.js`.
 - GTA VI использует иллюстрацию **Jason and Lucia Robbery (With Logo)** и три места из официальной галереи [Rockstar Games Downloads](https://www.rockstargames.com/VI/downloads/artwork-wallpapers). Галерея Rockstar описывает эти материалы как доступные для скачивания и публикации. Опубликованные в проекте копии уменьшены и сохранены в WebP.
 - Обложки и скриншоты остальных игр подгружаются напрямую с официального CDN Steam. Исходные адреса записаны в `media.js`. Для GTA V используется классическая коллажная обложка, для Cyberpunk 2077 — основная обложка без плашки обновления. Права на изображения остаются у правообладателей.
 - Steam, Xbox и PlayStation взяты из [Font Awesome Brands](https://fontawesome.com/license/free), иконки под CC BY 4.0. Epic Games, Rockstar и Ubisoft взяты из [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md). Товарные знаки используются для обозначения платформ.
