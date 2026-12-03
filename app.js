@@ -1,5 +1,6 @@
 import { games, platforms, terms, findGame } from './data.js';
 import { showcaseMarkup, sceneLensMarkup, connectShowcase } from './showcase.js';
+import { svgPaths } from './icons.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const main = $('#content');
@@ -33,29 +34,8 @@ const date = value => new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium' }).
 const term = value => new Intl.PluralRules('ru').select(value) === 'one' ? value+' день' : new Intl.PluralRules('ru').select(value) === 'few' ? value+' дня' : value+' дней';
 const escape = text => String(text).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 const normalize = value => value.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-const svgPaths = {
-  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
-  cart:'<path d="M2 3h3l2.5 12h11l3-9H6"/><circle cx="9" cy="21" r="1"/><circle cx="18" cy="21" r="1"/>',
-  user:'<circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a4 4 0 0 1 4-4h7a4 4 0 0 1 4 4v2z"/>',
-  arrow:'<path d="M3 12h17m-6-6 6 6-6 6"/>', chevron:'<path d="m9 6 6 6-6 6"/>', down:'<path d="m6 9 6 6 6-6"/>',
-  back:'<path d="M21 12H4m6-6-6 6 6 6"/>', play:'<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/>',
-  bolt:'<path d="m13 2-9 12h7l-1 8 10-13h-7z"/>',
-  shield:'<path d="M12 22c4-2 8-5.5 8-10V5l-8-3-8 3v7c0 4.5 4 8 8 10Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
-  headset:'<path d="M3 14v-3a9 9 0 0 1 18 0v7a3 3 0 0 1-3 3h-3M3 13h4v6H5a2 2 0 0 1-2-2zm18 0h-4v6h2a2 2 0 0 0 2-2z"/>',
-  gamepad:'<path d="M6.5 7h11a4 4 0 0 1 4 3.2l1.2 6a2.5 2.5 0 0 1-4.1 2.3L15.5 16h-7l-3.1 2.5a2.5 2.5 0 0 1-4.1-2.3l1.2-6a4 4 0 0 1 4-3.2Z"/><path d="M7.5 10v5M5 12.5h5m5 0h.01m3-2h.01"/>',
-  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
-  close:'<path d="m6 6 12 12M18 6 6 18"/>', check:'<path d="m4 12 5 5L20 6"/>',
-  bag:'<path d="M4 7h16l-1 14H5zM9 10V6a3 3 0 0 1 6 0v4"/>',
-  doc:'<path d="M6 3h9l4 4v14H5V3h1zm8 0v5h5M8 12h8m-8 4h8"/>',
-  exit:'<path d="M11 3H4v18h7m3-14 5 5-5 5m5-5H9"/>',
-  more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
-  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  external:'<path d="M14 4h6v6m0-6-9 9m7 1v6H4V6h6"/>'
-};
-
 function icon(name, classes = '') {
-  return `<svg class="icon ${classes}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svgPaths[name]}</svg>`;
+  return `<svg class="icon ${classes}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svgPaths[name]}</svg>`;
 }
 function brandIcon(name) {
   return name === 'all' ? icon('grid') : `<svg class="icon brand-icon" aria-hidden="true"><use href="assets/brands.svg#${name}"></use></svg>`;
@@ -92,7 +72,31 @@ function header() {
 }
 
 function footer() {
-  $('#site-footer').innerHTML = `<div class="shell footer-layout"><div>${logo}<p>Демонстрация сервиса аренды игровых аккаунтов.</p></div><nav aria-label="Информация"><a href="#/guide">Как это работает</a><a href="#/support">Поддержка</a><a href="#/about">О деморежиме</a></nav></div>`;
+  const mount = $('#site-footer');
+  const featured = route.page === 'home';
+  const platformLinks = Object.entries(platforms).filter(([id])=>id!=='all').map(([id,platform])=>
+    `<li><a href="${catalogUrl(id)}">${brandIcon(id)}${platform.name}</a></li>`).join('');
+  mount.classList.toggle('footer-featured',featured);
+  mount.innerHTML = `${featured ? '<div class="footer-wordmark" aria-hidden="true">WINTERI</div>' : ''}
+  <div class="shell footer-layout">
+    ${featured ? `<section class="footer-intro" aria-labelledby="footer-title">
+      <h2 id="footer-title">Найди свою<br> <em>следующую игру.</em></h2>
+      <p>Выбери игру и платформу, чтобы попробовать аренду в деморежиме.</p>
+      ${button('Открыть каталог',catalogUrl(route.filters.platform),'arrow',true)}
+    </section>` : `<div class="footer-intro">${logo}<p>Демонстрация сервиса аренды игровых аккаунтов.</p></div>`}
+    <nav class="footer-navigation" aria-label="Навигация внизу страницы">
+      <div class="footer-group footer-platforms"><h3>Игры</h3><ul>
+        <li><a href="#/catalog">Все игры</a></li>
+        ${platformLinks}
+      </ul></div>
+      <div class="footer-group"><h3>Информация</h3><ul>
+        <li><a href="#/guide">Как это работает</a></li>
+        <li><a href="#/support">Поддержка</a></li>
+        <li><a href="#/about">О деморежиме</a></li>
+      </ul></div>
+    </nav>
+  </div>
+  ${featured ? `<div class="shell footer-bottom">${logo}<span>Демонстрация сервиса аренды игровых аккаунтов.</span></div>` : ''}`;
 }
 function setTheme(platform = 'all') {
   document.documentElement.dataset.platform = platform;
@@ -178,7 +182,7 @@ function catalog() {
   return `<section class="catalog">
     <div class="page-head catalog-head"><div><h1>Каталог игр</h1><p>Аренда игровых аккаунтов на популярных платформах</p></div><label class="search glass">${icon('search')}<input type="search" maxlength="100" placeholder="Поиск игр…" aria-label="Поиск игр" value="${escape(route.filters.search)}"></label></div>
     ${platformBar(route.filters.platform,'filter-platform')}
-    <div class="catalog-controls"><div class="filter-group">${filters()}</div><div class="catalog-meta"><span id="result-count" role="status"></span><div class="view-switch glass"><button class="icon-button" data-action="view" data-value="grid" aria-label="Плитка" aria-pressed="${route.filters.view === 'grid'}">${icon('grid')}</button><button class="icon-button" data-action="view" data-value="list" aria-label="Список" aria-pressed="${route.filters.view === 'list'}">${icon('list')}</button></div></div></div>
+    <div class="catalog-controls"><div class="filter-group">${filters()}</div><div class="catalog-meta"><span id="result-count" role="status"></span><div class="view-switch glass" role="group" aria-label="Вид каталога"><button class="icon-button" data-action="view" data-value="grid" aria-label="Плитка" aria-pressed="${route.filters.view === 'grid'}">${icon('grid')}</button><button class="icon-button" data-action="view" data-value="list" aria-label="Список" aria-pressed="${route.filters.view === 'list'}">${icon('list')}</button></div></div></div>
     <p class="minor catalog-note" id="sort-hint">По популярности · редакционная подборка</p>
     <div id="results" class="game-grid"></div>
   </section>`;
@@ -373,6 +377,8 @@ function filter(key,value) {
   setTheme(route.filters.platform);
   const heroCatalog = $('.hero-actions .primary');
   if (heroCatalog) heroCatalog.href = catalogUrl(route.filters.platform);
+  const footerCatalog = $('.footer-intro .primary');
+  if (footerCatalog) footerCatalog.href = catalogUrl(route.filters.platform);
   const sceneLink = $('.scene-link');
   if (sceneLink) sceneLink.href = filteredGameUrl(featuredGame);
   const platformSelect = $('[data-filter=platform]');
@@ -542,6 +548,14 @@ document.addEventListener('change',event=>{
   }
 });
 document.addEventListener('keydown',event=>{
+  const viewButton = event.target.closest('.view-switch [data-action="view"]');
+  if (viewButton && ['ArrowLeft','ArrowRight'].includes(event.key)) {
+    event.preventDefault();
+    const next = $(`[data-value="${event.key==='ArrowLeft' ? 'grid' : 'list'}"]`,viewButton.parentElement);
+    next.focus();
+    next.click();
+    return;
+  }
   if (event.key==='Escape') {
     const opened=$('.site-header details[open]');
     if (opened) {opened.open=false;$('summary',opened).focus();}
