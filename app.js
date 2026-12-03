@@ -7,6 +7,8 @@ const toast = $('#toast');
 const genres = [...new Set(games.map(game => game.genre))];
 const day = 86_400_000;
 const sessionKey = 'winteri-rent-demo-v1';
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const motionEase = 'cubic-bezier(.2,.72,.24,1)';
 
 function readSession() {
   try {
@@ -115,10 +117,13 @@ function results() {
   if (comparators[sort]) items.sort(comparators[sort]);
   return items;
 }
-function paintResults() {
+function paintResults(animate = false) {
   const list = results();
   const catalog = route.page === 'catalog';
   const mount = $(catalog ? '#results' : '#popular');
+  const previous = animate && !reducedMotion.matches ? new Map(
+    [...mount.querySelectorAll('.game-card')].map(card => [card.dataset.game, card.getBoundingClientRect()])
+  ) : null;
   mount.classList.toggle('as-list', catalog && route.filters.view === 'list');
   mount.innerHTML = list.length ? list.slice(0,catalog ? list.length : 5).map(gameCard).join('') : `<div class="empty glass">${icon('search')}<h3>Игры не найдены</h3><p>Попробуйте другое название или измените фильтры.</p><button class="button glass" data-action="reset">Сбросить фильтры</button></div>`;
   mount.querySelectorAll('img').forEach(image => {
@@ -126,23 +131,41 @@ function paintResults() {
     if (image.complete && !image.naturalWidth) image.classList.add('missing-image');
   });
   const resultLabel = $('#result-count');
-  if (resultLabel) resultLabel.textContent = 'Найдено: '+list.length;
+  if (resultLabel) resultLabel.textContent = catalog ? 'Найдено: '+list.length : 'Игр в подборке: '+Math.min(list.length,5);
   const hint = $('#sort-hint');
   if (hint) hint.hidden = route.filters.sort !== 'popular';
+  if (previous) {
+    const cards = [...mount.querySelectorAll('.game-card')];
+    const positions = cards.map(card => card.getBoundingClientRect());
+    cards.forEach((card, index) => {
+      const old = previous.get(card.dataset.game);
+      const {x,y} = positions[index];
+      const first = old ? {translate: `${old.x-x}px ${old.y-y}px`} : {translate:'0 9px',opacity:.25};
+      card.animate([first,{translate:'0 0',opacity:1}], {duration:320,delay:old ? 0 : Math.min(index,5)*23,easing:motionEase,fill:'backwards'});
+    });
+  }
 }
 
 function glassHero() {
-  return `<div class="hero-art" aria-hidden="true"><div class="hero-ribbon"></div><div class="hero-floor"></div><div class="glass-deck">${['steam','epic','xbox','playstation','rockstar'].map(name=>`<div class="deck-slot ${name}" style="--tone:${platforms[name].color}"><div class="deck-reflection"></div><div class="deck-card">${brandIcon(name)}</div></div>`).join('')}</div></div>`;
+  const tiles = ['steam','epic','xbox','playstation','rockstar'];
+  return `<div class="hero-art">
+    <div class="hero-ribbon" aria-hidden="true"></div><div class="hero-floor" aria-hidden="true"></div>
+    <div class="glass-deck" role="group" aria-label="Выбор платформы в витрине">
+      ${tiles.map(id=>`<button class="deck-slot ${id}" type="button" data-action="filter-platform" data-value="${id}" aria-label="${platforms[id].name}" aria-pressed="${route.filters.platform===id}" style="--tone:${platforms[id].color}">
+        <span class="deck-reflection" aria-hidden="true">${brandIcon(id)}</span><span class="deck-card" aria-hidden="true"><span class="deck-glint"></span>${brandIcon(id)}</span>
+      </button>`).join('')}
+    </div>
+  </div>`;
 }
 function home() {
   return `<section class="hero">
-    ${glassHero()}
     <div class="hero-copy">
       <span class="eyebrow glass">${icon('gamepad')} Аренда игровых аккаунтов</span>
       <h1>Играй в топовые игры<br> <em>на выгодных условиях</em></h1>
       <p>Выбирай игры для Steam, Epic Games, Xbox, PlayStation и других платформ. Попробуй полный сценарий аренды в деморежиме.</p>
-      <div class="hero-actions">${button('В каталог игр','#/catalog','arrow',true)}<a class="button glass" href="#/guide">${icon('play')}Как это работает</a></div>
+      <div class="hero-actions">${button('В каталог игр',catalogUrl(route.filters.platform),'arrow',true)}<a class="button glass" href="#/guide">${icon('play')}Как это работает</a></div>
     </div>
+    ${glassHero()}
   </section>
   <div class="features">
     <div>${icon('bolt')}<span><strong>Быстрый старт</strong><small>Заказ за несколько шагов</small></span></div>
@@ -152,7 +175,7 @@ function home() {
   <section class="platform-section" aria-labelledby="platform-heading"><div class="section-head"><h2 id="platform-heading">Выберите платформу</h2><a class="soft-link" href="#/catalog">Все платформы ${icon('arrow')}</a></div>
   ${platformBar(route.filters.platform,'filter-platform',false)}</section>
   <section class="popular-section" aria-labelledby="popular-heading"><div class="section-head split"><div><h2 id="popular-heading">Популярные игры</h2><p class="minor" id="sort-hint">Редакционная подборка</p></div><div class="filter-group">${select('Платформа','platform',Object.entries(platforms).map(([id,p])=>[id,p.name]),route.filters.platform)}${filters()}</div></div>
-  <div id="popular" class="game-grid"></div>
+  <span id="result-count" class="sr-only" role="status"></span><div id="popular" class="game-grid"></div>
   </section>`;
 }
 function catalog() {
@@ -166,15 +189,27 @@ function catalog() {
 }
 
 function galleryMarkup(game) {
-  return `<figure class="gallery"><img class="main-art" src="${game.pictures[detail.picture]}" alt="${game.title} — ${detail.picture ? 'изображение '+(detail.picture+1) : 'официальная обложка'}" width="920" height="520">
+  return `<figure class="gallery"><img class="main-art" src="${game.pictures[detail.picture]}" alt="${game.title} — ${detail.picture ? 'изображение '+(detail.picture+1) : 'официальная обложка'}" width="920" height="520" draggable="false" ${game.pictures.length > 1 ? 'data-swipe' : ''}>
   ${game.pictures.length > 1 ? `<div class="gallery-nav"><button class="icon-button glass" data-action="gallery-prev" aria-label="Предыдущее изображение">${icon('back')}</button><div class="gallery-thumbs">${game.pictures.map((url,i)=>`<button type="button" data-action="picture" data-value="${i}" aria-label="Изображение ${i+1}" aria-pressed="${i === detail.picture}"><img src="${url}" width="138" height="80" alt="" loading="lazy"></button>`).join('')}</div><button class="icon-button glass" data-action="gallery-next" aria-label="Следующее изображение">${icon('arrow')}</button></div>` : ''}</figure>`;
 }
-function paintGallery() {
+function showPicture(index, direction = 0) {
   const game = route.game;
+  if (index === detail.picture) return;
+  detail.picture = index;
   const img = $('.main-art');
-  img.src = game.pictures[detail.picture];
-  img.alt = game.title+' — '+(detail.picture ? 'изображение '+(detail.picture+1) : 'официальная обложка');
-  main.querySelectorAll('[data-action="picture"]').forEach((thumb,i) => thumb.setAttribute('aria-pressed',String(i===detail.picture)));
+  const source = game.pictures[index];
+  img.src = source;
+  img.alt = game.title+' — '+(index ? 'изображение '+(index+1) : 'официальная обложка');
+  main.querySelectorAll('[data-action="picture"]').forEach((thumb,i) => thumb.setAttribute('aria-pressed',String(i===index)));
+  if (!reducedMotion.matches) img.decode().then(()=>{
+    if (img.isConnected && img.getAttribute('src')===source) {
+      img.animate([{opacity:.55,translate:`${direction*8}px 0`},{opacity:1,translate:'0 0'}],{duration:270,easing:motionEase});
+    }
+  }).catch(()=>{});
+}
+function stepPicture(direction) {
+  const count = route.game.pictures.length;
+  showPicture((detail.picture+direction+count)%count,direction);
 }
 function gamePage(game) {
   const source = game.steam ? 'https://store.steampowered.com/app/'+game.steam+'/' : game.official;
@@ -338,11 +373,13 @@ function filter(key,value) {
   }
   history.replaceState(null,'',(route.page==='home' ? '#/' : '#/catalog')+(params.size ? '?'+params : ''));
   setTheme(route.filters.platform);
+  const heroCatalog = $('.hero-actions .primary');
+  if (heroCatalog) heroCatalog.href = catalogUrl(route.filters.platform);
   const platformSelect = $('[data-filter=platform]');
   if (platformSelect) platformSelect.value = route.filters.platform;
   main.querySelectorAll('[data-action="filter-platform"]').forEach(el => el.setAttribute('aria-pressed',String(el.dataset.value===route.filters.platform)));
   main.querySelectorAll('[data-action="view"]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.value===route.filters.view)));
-  paintResults();
+  paintResults(true);
 }
 function announce(message, link) {
   toast.innerHTML = `${icon('check')}<span>${message}</span>${link ? '<a href="#/cart">Открыть корзину</a>' : ''}`;
@@ -364,6 +401,14 @@ function addToCart() {
   else state.cart[existing] = item;
   save();
   header();
+  if (!reducedMotion.matches) {
+    $('.cart-link').animate([
+      {boxShadow:'0 0 0 0 var(--platform-light)'},
+      {boxShadow:'0 0 16px 3px color-mix(in srgb,var(--platform-light) 65%,transparent)'},
+      {boxShadow:'0 0 0 0 transparent'}
+    ],{duration:630,easing:motionEase});
+    $('.cart-count').animate([{scale:'.78'},{scale:'1.28',offset:.45},{scale:'1'}],{duration:420,easing:motionEase});
+  }
   announce(existing < 0 ? 'Игра добавлена в корзину' : 'Аренда обновлена в корзине',true);
 }
 function confirmOrder() {
@@ -397,13 +442,19 @@ const actions = {
     $('.rent-box h2').textContent = detail.extension ? 'Продление аренды' : 'Аренда аккаунта';
   },
   term:value=>{
+    if (detail.days === Number(value)) return;
     detail.days = Number(value);
-    $('#rent-price').textContent = money(quote(route.game,detail.days));
+    const price = $('#rent-price');
+    price.textContent = money(quote(route.game,detail.days));
+    if (!reducedMotion.matches) {
+      price.getAnimations().forEach(animation=>animation.cancel());
+      price.animate([{opacity:.55,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:250,easing:motionEase});
+    }
     main.querySelectorAll('[data-action="term"]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.value===value)));
   },
-  picture:value=>{detail.picture=Number(value);paintGallery();},
-  'gallery-prev':()=>{detail.picture=(detail.picture+route.game.pictures.length-1)%route.game.pictures.length;paintGallery();},
-  'gallery-next':()=>{detail.picture=(detail.picture+1)%route.game.pictures.length;paintGallery();},
+  picture:value=>showPicture(Number(value),Math.sign(Number(value)-detail.picture)),
+  'gallery-prev':()=>stepPicture(-1),
+  'gallery-next':()=>stepPicture(1),
   login:(_,element)=>showSignIn(element),
   close:()=>dialog.close(),
   signin:()=>{
@@ -437,6 +488,31 @@ const actions = {
   checkout:()=>navigate('#/checkout'),
   confirm:confirmOrder
 };
+main.addEventListener('pointermove',event=>{
+  const tile = event.target.closest('.deck-slot');
+  if (!tile || event.pointerType!=='mouse' || reducedMotion.matches) return;
+  const rect = tile.getBoundingClientRect();
+  const coordinate = amount=>Math.round(Math.max(0,Math.min(1,amount))*100)+'%';
+  tile.style.setProperty('--light-x',coordinate((event.clientX-rect.left)/rect.width));
+  tile.style.setProperty('--light-y',coordinate((event.clientY-rect.top)/rect.height));
+},{passive:true});
+
+let swipe;
+main.addEventListener('pointerdown',event=>{
+  if (!event.isPrimary || event.pointerType==='mouse' || !event.target.matches('[data-swipe]')) return;
+  swipe = {pointer:event.pointerId,x:event.clientX,y:event.clientY,target:event.target};
+  event.target.setPointerCapture(event.pointerId);
+});
+main.addEventListener('pointerup',event=>{
+  if (event.pointerId!==swipe?.pointer) return;
+  const {x,y,target} = swipe;
+  swipe = undefined;
+  const dx = event.clientX-x;
+  if (target.isConnected && Math.abs(dx)>44 && Math.abs(dx)>Math.abs(event.clientY-y)*1.3) stepPicture(dx<0 ? 1 : -1);
+});
+main.addEventListener('lostpointercapture',event=>{
+  if (event.pointerId===swipe?.pointer) swipe = undefined;
+});
 document.addEventListener('click',event=>{
   const skip = event.target.closest('.skip');
   if (skip) {
@@ -446,7 +522,16 @@ document.addEventListener('click',event=>{
     return;
   }
   const action = event.target.closest('[data-action]');
-  if (action) actions[action.dataset.action]?.(action.dataset.value,action);
+  if (action) {
+    actions[action.dataset.action]?.(action.dataset.value,action);
+    if (action.matches('.deck-slot') && event.pointerType==='touch' && !reducedMotion.matches) {
+      $('.deck-glint',action).animate([
+        {transform:'translateX(-140%) skewX(-23deg)',opacity:0},
+        {opacity:.78,offset:.36},
+        {transform:'translateX(140%) skewX(-23deg)',opacity:0}
+      ],{duration:420,easing:motionEase});
+    }
+  }
   document.querySelectorAll('.site-header details[open]').forEach(menu=>{
     if (!menu.contains(event.target) || event.target.closest('a')) menu.open=false;
   });
