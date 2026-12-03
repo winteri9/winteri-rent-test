@@ -329,7 +329,8 @@ function startDetail(next) {
   const game = next.game;
   const preferred = next.params.get('platform');
   const extended = state.signedIn && state.orders.flatMap(order=>order.items).find(item=>item.key===next.params.get('extend') && item.end>Date.now() && item.id===game.id);
-  return { picture:0, days:1, platform:extended?.platform ?? (game.platforms.includes(preferred) ? preferred : game.platforms[0]), extension:extended?.key, originalRental:extended || null };
+  const picture = game.steam && game.pictures.length>1 ? 1 : 0;
+  return { picture, days:1, platform:extended?.platform ?? (game.platforms.includes(preferred) ? preferred : game.platforms[0]), extension:extended?.key, originalRental:extended || null };
 }
 function render(newRoute = false) {
   const next = parseRoute();
@@ -488,6 +489,14 @@ const actions = {
   checkout:()=>navigate('#/checkout'),
   confirm:confirmOrder
 };
+main.addEventListener('pointermove',event=>{
+  const lens = event.target.closest('.scene-link');
+  if (!lens || event.pointerType!=='mouse' || reducedMotion.matches) return;
+  const {left,top} = lens.getBoundingClientRect();
+  lens.style.setProperty('--glint-x',Math.round(event.clientX-left)+'px');
+  lens.style.setProperty('--glint-y',Math.round(event.clientY-top)+'px');
+},{passive:true});
+
 let swipe;
 main.addEventListener('pointerdown',event=>{
   if (!event.isPrimary || event.pointerType==='mouse' || !event.target.matches('[data-swipe]')) return;
