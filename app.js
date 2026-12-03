@@ -16,7 +16,7 @@ function readSession() {
   }
 }
 const state = readSession();
-let route, detail, pendingSignIn, toastTimer, dialogTrigger;
+let route, detail, pendingSignIn, toastTimer, dialogTrigger, routeNotice;
 
 function save() {
   try { sessionStorage.setItem(sessionKey, JSON.stringify(state)); } catch {}
@@ -298,11 +298,14 @@ function startDetail(next) {
   const game = next.game;
   const preferred = next.params.get('platform');
   const extended = state.signedIn && state.orders.flatMap(order=>order.items).find(item=>item.key===next.params.get('extend') && item.end>Date.now() && item.id===game.id);
-  return { picture:0, days:1, platform:extended?.platform ?? (game.platforms.includes(preferred) ? preferred : game.platforms[0]), extension:extended?.key };
+  return { picture:0, days:1, platform:extended?.platform ?? (game.platforms.includes(preferred) ? preferred : game.platforms[0]), extension:extended?.key, originalRental:extended || null };
 }
 function render(newRoute = false) {
   const next = parseRoute();
-  if (newRoute && dialog.open) dialog.close();
+  if (newRoute) {
+    if (dialog.open) dialog.close();
+    toast.classList.remove('visible');
+  }
   if (next.page === 'game' && next.game && (newRoute || !detail)) detail = startDetail(next);
   route = next;
   header();
@@ -319,6 +322,10 @@ function render(newRoute = false) {
     window.scrollTo(0,0);
     if (route.params.get('focus') === 'search' && $('input[type=search]')) $('input[type=search]').focus();
     else main.focus({preventScroll:true});
+    if (routeNotice) {
+      announce(routeNotice);
+      routeNotice = undefined;
+    }
   }
 }
 function filter(key,value) {
@@ -382,7 +389,7 @@ const actions = {
     ($('.search input') || $('select',main)).focus();
   },
   'detail-platform':value=>{
-    if (value !== detail.platform) detail.extension = undefined;
+    detail.extension = value === detail.originalRental?.platform ? detail.originalRental.key : undefined;
     detail.platform = value;
     setTheme(value);
     platformEdition();
@@ -416,8 +423,8 @@ const actions = {
     state.cart.forEach(item=>delete item.extension);
     state.cart = state.cart.filter((item,index,all)=>index===all.findIndex(other=>other.id===item.id && other.platform===item.platform));
     save();
+    routeNotice = 'Вы вышли из профиля';
     navigate(homeUrl);
-    announce('Вы вышли из профиля');
   },
   add:addToCart,
   remove:value=>{
