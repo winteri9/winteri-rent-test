@@ -1,7 +1,7 @@
 import { steamMedia } from './media.js';
 
 export const platforms = {
-  all: { name: 'Все платформы', color: '#b67aff' },
+  all: { name: 'Все платформы', color: '#639cc5' },
   steam: { name: 'Steam', color: '#5dcaff' },
   epic: { name: 'Epic Games', color: '#b4c6e4' },
   xbox: { name: 'Xbox', color: '#55e693' },

@@ -1,5 +1,5 @@
 import { games, platforms, terms, findGame } from './data.js';
-import { showcaseMarkup, connectShowcase } from './showcase.js';
+import { showcaseMarkup, sceneLensMarkup, connectShowcase } from './showcase.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const main = $('#content');
@@ -8,6 +8,7 @@ const toast = $('#toast');
 const genres = [...new Set(games.map(game => game.genre))];
 const day = 86_400_000;
 const sessionKey = 'winteri-rent-demo-v1';
+const featuredGame = findGame('gta-vi');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const motionEase = 'cubic-bezier(.2,.72,.24,1)';
 
@@ -62,6 +63,10 @@ function brandIcon(name) {
 const homeUrl = '#/';
 const catalogUrl = platform => Object.hasOwn(platforms,platform) && platform !== 'all' ? '#/catalog?platform='+platform : '#/catalog';
 const gameUrl = (id, params) => '#/game/'+id+(params ? '?'+new URLSearchParams(params) : '');
+function filteredGameUrl(game) {
+  const {platform} = route.filters;
+  return gameUrl(game.id,game.platforms.includes(platform) ? {platform} : null);
+}
 const navigate = url => { if (location.hash === url) render(true); else location.hash = url; };
 const button = (text, href, graphic = '', primary = false) => `<a class="button ${primary ? 'primary' : 'glass'}" href="${href}">${text}${graphic && icon(graphic)}</a>`;
 const logo = `<a class="logo" href="#/" aria-label="Winteri Rent Test, главная"><img src="assets/favicon.svg" width="37" height="37" alt="">Winteri Rent Test</a>`;
@@ -107,7 +112,7 @@ function filters() {
   ].join('');
 }
 function gameCard(game, index) {
-  return `<a class="game-card" href="${gameUrl(game.id,game.platforms.includes(route.filters.platform) ? {platform:route.filters.platform} : null)}" data-game="${game.id}"><div class="card-image"><img src="${game.cover}" width="460" height="215" alt="" ${index > 9 ? 'loading="lazy"' : ''} decoding="async"></div><div class="card-caption"><div><h3>${game.title}</h3><span>от ${money(game.price)}</span></div><span class="card-arrow">${icon('arrow')}</span></div></a>`;
+  return `<a class="game-card" href="${filteredGameUrl(game)}" data-game="${game.id}"><div class="card-image"><img src="${game.cover}" width="460" height="215" alt="" ${index > 9 ? 'loading="lazy"' : ''} decoding="async"></div><div class="card-caption"><div><h3>${game.title}</h3><span>от ${money(game.price)}</span></div><span class="card-arrow">${icon('arrow')}</span></div></a>`;
 }
 function results() {
   const { platform, genre, days, sort, search } = route.filters;
@@ -156,6 +161,7 @@ function home() {
       <p>Выбирай игры для Steam, Epic Games, Xbox, PlayStation и других платформ. Попробуй полный сценарий аренды в деморежиме.</p>
       <div class="hero-actions">${button('В каталог игр',catalogUrl(route.filters.platform),'arrow',true)}<a class="button glass" href="#/guide">${icon('play')}Как это работает</a></div>
     </div>
+    ${sceneLensMarkup}<a class="scene-link" href="${filteredGameUrl(featuredGame)}" style="--lens-filter:url(#winteri-scene-lens)"><strong>${featuredGame.title}</strong><span>от ${money(featuredGame.price)}</span>${icon('arrow')}</a>
   </section>
   <div class="features">
     <div>${icon('bolt')}<span><strong>Быстрый старт</strong><small>Заказ за несколько шагов</small></span></div>
@@ -366,6 +372,8 @@ function filter(key,value) {
   setTheme(route.filters.platform);
   const heroCatalog = $('.hero-actions .primary');
   if (heroCatalog) heroCatalog.href = catalogUrl(route.filters.platform);
+  const sceneLink = $('.scene-link');
+  if (sceneLink) sceneLink.href = filteredGameUrl(featuredGame);
   const platformSelect = $('[data-filter=platform]');
   if (platformSelect) platformSelect.value = route.filters.platform;
   main.querySelectorAll('[data-action="filter-platform"]').forEach(el => el.setAttribute('aria-pressed',String(el.dataset.value===route.filters.platform)));

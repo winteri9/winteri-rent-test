@@ -23,6 +23,22 @@ export const showcaseMarkup = `<div class="home-atmosphere" aria-hidden="true" d
   <img class="scene-front" src="${scenes[initialScene].image}" alt="" fetchpriority="high"><img alt="">
 </div>`;
 
+const channels = [
+  { channel:'r', scale:32, matrix:'1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0' },
+  { channel:'g', scale:36, matrix:'0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0' },
+  { channel:'b', scale:40, matrix:'0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0' }
+];
+
+export const sceneLensMarkup = `<svg class="scene-lens-filter" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs><filter id="winteri-scene-lens" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feImage href="assets/lens-edge-map.png" x="0%" y="0%" width="100%" height="100%" preserveAspectRatio="none" result="edge"/>
+    ${channels.map(({channel,scale,matrix})=>`<feDisplacementMap in="SourceGraphic" in2="edge" scale="${scale}" xChannelSelector="R" yChannelSelector="G" result="shift-${channel}"/>
+    <feColorMatrix in="shift-${channel}" values="${matrix}" result="${channel}"/>`).join('')}
+    <feBlend in="r" in2="g" mode="screen" result="rg"/>
+    <feBlend in="rg" in2="b" mode="screen"/>
+  </filter></defs>
+</svg>`;
+
 export function connectShowcase(stage, grid, reducedMotion) {
   let [front, back] = stage.querySelectorAll('img');
   let visible = initialScene;
@@ -66,6 +82,7 @@ export function connectShowcase(stage, grid, reducedMotion) {
       return;
     }
 
+    stage.dataset.incoming = id;
     stage.style.setProperty('--scene-light',scenes[id].light);
     if (!reducedMotion.matches) {
       const fade = back.animate([{opacity:0},{opacity:1}], {duration:420,easing:'ease-in-out',fill:'both'});
@@ -78,6 +95,7 @@ export function connectShowcase(stage, grid, reducedMotion) {
     [front,back] = [back,front];
     visible = id;
     stage.dataset.scene = id;
+    delete stage.dataset.incoming;
     blending = false;
     void blend();
   }
