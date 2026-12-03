@@ -89,6 +89,14 @@ summary::-webkit-details-marker{display:none}
 .account-link{gap:7px}
 
 .hero{min-height:334px;position:relative;isolation:isolate;display:flex;align-items:center}
+.hero::before{
+  content:"";position:absolute;z-index:-1;pointer-events:none;top:10px;right:16%;
+  width:clamp(670px,82vw,1320px);aspect-ratio:1043 / 312;
+  /* Frame only the artwork in the source. The mockup navigation, copy and CTA are outside this crop. */
+  background:linear-gradient(90deg,#090d15c9,#090d155c 47%,#090d151c 66%),url('assets/vice-city-hero-source.webp') right 10.43% / 164.62% 293.59% no-repeat;
+  mask-image:linear-gradient(90deg,transparent 11%,#000 35%,#000 87%,transparent),linear-gradient(180deg,transparent,#000 17%,#000 80%,transparent);
+  mask-composite:intersect;
+}
 .hero-copy{position:relative;z-index:1;max-width:604px;padding-block:12px 32px;width:53%}
 .eyebrow{display:inline-flex;align-items:center;gap:7px;border-radius:99px;color:#edebf6;padding:4px 11px;font-size:12px;font-weight:800}
 .eyebrow .icon{width:16px;height:16px;color:#e5d7fc}
@@ -395,6 +403,7 @@ select option{background:#161c28;color:white}
 }
 @media(max-width:800px){
   .hero{flex-direction:column;align-items:flex-start;min-height:0;padding:13px 0 0}
+  .hero::before{top:auto;bottom:0;right:calc(-1 * min(var(--gutter),18px))}
   .hero-copy{width:100%;padding-block:0 7px}
   .hero-art{position:relative;inset:auto;align-self:center;width:min(100%,650px);height:clamp(170px,35vw,251px);margin-top:7px}
 }
